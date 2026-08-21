@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>لعبة إطلاق النار - المطور حسن خطاب</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: #090d16;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            height: 100vh;
+            height: 100dvh; /* توافق ممتاز مع متصفحات الموبايل */
+            padding: 10px;
+            overflow: hidden;
+        }
+
+        .game-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            max-width: 480px;
+        }
+
+        .header-bar {
+            width: 100%;
+            background: #1e293b;
+            border: 2px solid #38bdf8;
+            border-bottom: none;
+            border-radius: 12px 12px 0 0;
+            padding: 8px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+        }
+
+        .score-box {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #38bdf8;
+        }
+
+        .pause-btn {
+            background: #0f172a;
+            color: #38bdf8;
+            border: 1px solid #38bdf8;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .pause-btn:active {
+            background: #38bdf8;
+            color: #0f172a;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100%;
+            flex-grow: 1;
+            border: 2px solid #38bdf8;
+            border-radius: 0 0 12px 12px;
+            overflow: hidden;
+            box-shadow: 0 0 25px rgba(56, 189, 248, 0.3);
+            background-color: #0f172a;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* تحسين أزرار التحكم لشاشات اللمس */
+        .controls {
+            display: flex;
+            width: 100%;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 10px 5px 10px;
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 52px);
+            grid-template-rows: repeat(2, 52px);
+            gap: 6px;
+            direction: ltr;
+        }
+
+        .btn {
+            background: rgba(30, 41, 59, 0.95);
+            color: #38bdf8;
+            border: 1.5px solid #38bdf8;
+            border-radius: 10px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .btn:active {
+            background: #38bdf8;
+            color: #0f172a;
+        }
+
+        .btn-up { grid-column: 2; grid-row: 1; }
+        .btn-left { grid-column: 1; grid-row: 2; }
+        .btn-down { grid-column: 2; grid-row: 2; }
+        .btn-right { grid-column: 3; grid-row: 2; }
+
+        .fire-btn {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: #ef4444;
+            color: #fff;
+            border: 3px solid #f87171;
+            font-size: 1.2rem;
+            font-weight: bold;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .fire-btn:active {
+            background: #dc2626;
+            transform: scale(0.92);
+        }
+
+        .developer {
+            font-size: 0.8rem;
+            color: #38bdf8;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-card">
+        <div class="header-bar">
+            <button class="pause-btn" id="btnPause">إيقاف ⏸️</button>
+            <div class="score-box">النقاط: <span id="scoreVal" style="color: #4ade80;">0</span></div>
+        </div>
+
+        <div class="game-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <div class="controls">
+            <div class="dpad">
+                <button class="btn btn-up" id="btnUp">⬆️</button>
+                <button class="btn btn-left" id="btnLeft">⬅️</button>
+                <button class="btn btn-down" id="btnDown">⬇️</button>
+                <button class="btn btn-right" id="btnRight">➡️</button>
+            </div>
+            <button class="fire-btn" id="btnFire">إطلاق 🔥</button>
+        </div>
+
+        <div class="developer">من تطوير المطور حسن خطاب</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreVal = document.getElementById('scoreVal');
+        const btnPause = document.getElementById('btnPause');
+
+        // ضبط أبعاد الـ Canvas ديناميكياً لتناسب شاشة الموبايل
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        let score = 0;
+        let gameOver = false;
+        let isPaused = false;
+
+        const player = {
+            x: 30,
+            y: canvas.height / 2 - 15,
+            w: 28,
+            h: 28,
+            speed: 5,
+            color: '#38bdf8'
+        };
+
+        const bullets = [];
+        const enemies = [];
+
+        const keys = { up: false, down: false, left: false, right: false };
+
+        function handleKey(code, isPressed) {
+            if (code === 'KeyW' || code === 'ArrowUp') keys.up = isPressed;
+            if (code === 'KeyS' || code === 'ArrowDown') keys.down = isPressed;
+            if (code === 'KeyA' || code === 'ArrowLeft') keys.left = isPressed;
+            if (code === 'KeyD' || code === 'ArrowRight') keys.right = isPressed;
+            if (code === 'Space' && isPressed) shoot();
+        }
+
+        window.addEventListener('keydown', (e) => handleKey(e.code, true));
+        window.addEventListener('keyup', (e) => handleKey(e.code, false));
+
+        const bindBtn = (id, prop) => {
+            const btn = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); keys[prop] = true; };
+            const end = (e) => { e.preventDefault(); keys[prop] = false; };
+            btn.addEventListener('touchstart', start);
+            btn.addEventListener('touchend', end);
+            btn.addEventListener('mousedown', start);
+            btn.addEventListener('mouseup', end);
+        };
+        bindBtn('btnUp', 'up');
+        bindBtn('btnDown', 'down');
+        bindBtn('btnLeft', 'left');
+        bindBtn('btnRight', 'right');
+
+        const fireBtn = document.getElementById('btnFire');
+        fireBtn.addEventListener('touchstart', (e) => { e.preventDefault(); shoot(); });
+        fireBtn.addEventListener('click', shoot);
+
+        btnPause.addEventListener('click', togglePause);
+
+        function togglePause() {
+            if (gameOver) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                btnPause.textContent = 'استئناف ▶️';
+                btnPause.style.borderColor = '#4ade80';
+                btnPause.style.color = '#4ade80';
+            } else {
+                btnPause.textContent = 'إيقاف ⏸️';
+                btnPause.style.borderColor = '#38bdf8';
+                btnPause.style.color = '#38bdf8';
+                loop();
+            }
+        }
+
+        function shoot() {
+            if (gameOver) {
+                resetGame();
+                return;
+            }
+            if (isPaused) return;
+
+            bullets.push({
+                x: player.x + player.w,
+                y: player.y + player.h / 2 - 3,
+                w: 14,
+                h: 6,
+                speed: 9,
+                color: '#facc15'
+            });
+        }
+
+        function spawnEnemy() {
+            if (gameOver || isPaused) return;
+            enemies.push({
+                x: canvas.width,
+                y: Math.random() * (canvas.height - 30),
+                w: 28,
+                h: 28,
+                speed: 2 + Math.random() * 2.5,
+                color: '#ef4444'
+            });
+        }
+
+        setInterval(spawnEnemy, 900);
+
+        function resetGame() {
+            score = 0;
+            scoreVal.textContent = score;
+            gameOver = false;
+            isPaused = false;
+            btnPause.textContent = 'إيقاف ⏸️';
+            btnPause.style.borderColor = '#38bdf8';
+            btnPause.style.color = '#38bdf8';
+            bullets.length = 0;
+            enemies.length = 0;
+            player.x = 30;
+            player.y = canvas.height / 2 - 15;
+            loop();
+        }
+
+        function update() {
+            if (gameOver || isPaused) return;
+
+            if (keys.up && player.y > 0) player.y -= player.speed;
+            if (keys.down && player.y < canvas.height - player.h) player.y += player.speed;
+            if (keys.left && player.x > 0) player.x -= player.speed;
+            if (keys.right && player.x < canvas.width / 2) player.x += player.speed;
+
+            bullets.forEach((b, index) => {
+                b.x += b.speed;
+                if (b.x > canvas.width) bullets.splice(index, 1);
+            });
+
+            enemies.forEach((enemy, eIndex) => {
+                enemy.x -= enemy.speed;
+
+                if (player.x < enemy.x + enemy.w &&
+                    player.x + player.w > enemy.x &&
+                    player.y < enemy.y + enemy.h &&
+                    player.y + player.h > enemy.y) {
+                    gameOver = true;
+                }
+
+                bullets.forEach((bullet, bIndex) => {
+                    if (bullet.x < enemy.x + enemy.w &&
+                        bullet.x + bullet.w > enemy.x &&
+                        bullet.y < enemy.y + enemy.h &&
+                        bullet.y + bullet.h > enemy.y) {
+                        
+                        enemies.splice(eIndex, 1);
+                        bullets.splice(bIndex, 1);
+                        score += 10;
+                        scoreVal.textContent = score;
+                    }
+                });
+
+                if (enemy.x + enemy.w < 0) {
+                    enemies.splice(eIndex, 1);
+                }
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // رسم اللاعب
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.w, player.h);
+
+            // رسم الرصاص
+            bullets.forEach(b => {
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+            });
+
+            // رسم الأعداء
+            enemies.forEach(e => {
+                ctx.fillStyle = e.color;
+                ctx.fillRect(e.x, e.y, e.w, e.h);
+            });
+
+            if (isPaused && !gameOver) {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = '#4ade80';
+                ctx.font = 'bold 22px Segoe UI';
+                ctx.textAlign = 'center';
+                ctx.fillText('متوقفة مؤقتاً ⏸️', canvas.width / 2, canvas.height / 2);
+                ctx.textAlign = 'left';
+            }
+
+            if (gameOver) {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = '#ef4444';
+                ctx.font = 'bold 24px Segoe UI';
+                ctx.textAlign = 'center';
+                ctx.fillText('انتهت اللعبة! ❌', canvas.width / 2, canvas.height / 2 - 10);
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = '14px Segoe UI';
+                ctx.fillText('اضغط إطلاق النار لإعادة اللعب', canvas.width / 2, canvas.height / 2 + 25);
+                ctx.textAlign = 'left';
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            if (!gameOver && !isPaused) requestAnimationFrame(loop);
+        }
+
+        canvas.addEventListener('touchstart', () => { if (gameOver) resetGame(); });
+
+        loop();
+    </script>
+</body>
+</html>
